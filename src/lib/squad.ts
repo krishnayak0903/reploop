@@ -16,6 +16,7 @@ export const SQUAD_MEMBERS_SEED: SquadMemberSeed[] = [
     id: "sam",
     name: "Sam",
     initials: "SM",
+    isDemoFriend: true,
     baseWeeklyMinutes: 30,
     statusNote: "Logged calm mobility loops before work.",
     lastActiveLabel: "2 days ago",
@@ -24,6 +25,7 @@ export const SQUAD_MEMBERS_SEED: SquadMemberSeed[] = [
     id: "jordan",
     name: "Jordan",
     initials: "JR",
+    isDemoFriend: true,
     baseWeeklyMinutes: 30,
     statusNote: "Split short resets between meetings.",
     lastActiveLabel: "Yesterday",
@@ -32,8 +34,9 @@ export const SQUAD_MEMBERS_SEED: SquadMemberSeed[] = [
     id: "priya",
     name: "Priya",
     initials: "PR",
+    isDemoFriend: true,
     baseWeeklyMinutes: 29,
-    statusNote: "Right behind Sam & Jordan — saving the final spark for Riya.",
+    statusNote: "Right behind Sam & Jordan — saving the final spark for you.",
     lastActiveLabel: "Today",
   },
   {
@@ -85,10 +88,21 @@ export function getMissionCreditMinutes(session: CompletedSession): number {
   return Math.ceil(Math.max(0, session.durationSec) / 60);
 }
 
+function getInitials(name: string, fallback: string): string {
+  const cleaned = name.trim();
+  if (!cleaned) return fallback;
+  const parts = cleaned.split(/\s+/);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
 export function computeSquadSummary(
   sessions: CompletedSession[],
   squadState: SquadState,
-  now: Date = new Date()
+  now: Date = new Date(),
+  selfName?: string
 ): SquadSummary {
   const todayKey = toLocalDateKey(now);
   const weekKeys = new Set<string>();
@@ -134,6 +148,11 @@ export function computeSquadSummary(
       squadState.reactionsByMember?.[seed.id] ?? fallbackReactions[seed.id];
 
     if (seed.isSelf) {
+      const displayName = selfName?.trim() || seed.name;
+      const initials =
+        displayName.toLowerCase() === "riya"
+          ? seed.initials
+          : getInitials(displayName, seed.initials);
       const weeklyMinutes = riyaWeeklyMinutes;
       const contributed = weeklyMinutes > 0;
       const statusNote = latestRiyaSession
@@ -148,6 +167,8 @@ export function computeSquadSummary(
 
       return {
         ...seed,
+        name: displayName,
+        initials,
         statusNote,
         lastActiveLabel,
         weeklyMinutes,

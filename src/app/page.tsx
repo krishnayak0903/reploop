@@ -27,11 +27,15 @@ const HIGHLIGHTS = [
 
 export default function WelcomePage() {
   const router = useRouter();
-  const { markWelcomeSeen, stats, isHydrated } = useRepLoop();
+  const { state, markWelcomeSeen, stats, isHydrated } = useRepLoop();
 
   const handleExplore = () => {
     markWelcomeSeen();
-    router.push("/home");
+    if (state.onboarding.status === "pending") {
+      router.push("/onboarding");
+    } else {
+      router.push("/home");
+    }
   };
 
   return (

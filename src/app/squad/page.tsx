@@ -3,9 +3,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Award,
+  Check,
   CheckCircle2,
+  Copy,
   Play,
   RotateCcw,
+  Share2,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -38,7 +41,12 @@ export default function SquadPage() {
 
   const [celebrating, setCelebrating] = useState(false);
   const [cheerPulse, setCheerPulse] = useState<WorldCheerPulse | null>(null);
+  const [inviteStatus, setInviteStatus] = useState<
+    "idle" | "shared" | "copied" | "failed"
+  >("idle");
+  const [manualInviteUrl, setManualInviteUrl] = useState<string | null>(null);
   const celebrateTimerRef = useRef<number | null>(null);
+  const inviteTimerRef = useRef<number | null>(null);
 
   const triggerCelebration = useCallback(() => {
     setCelebrating(true);
@@ -70,8 +78,94 @@ export default function SquadPage() {
       if (celebrateTimerRef.current) {
         window.clearTimeout(celebrateTimerRef.current);
       }
+      if (inviteTimerRef.current) {
+        window.clearTimeout(inviteTimerRef.current);
+      }
     };
   }, []);
+
+  const scheduleInviteReset = useCallback(() => {
+    if (inviteTimerRef.current) {
+      window.clearTimeout(inviteTimerRef.current);
+    }
+    inviteTimerRef.current = window.setTimeout(() => {
+      setInviteStatus("idle");
+    }, 2600);
+  }, []);
+
+  const copyInviteLink = async (url: string): Promise<boolean> => {
+    try {
+      if (
+        typeof navigator !== "undefined" &&
+        navigator.clipboard &&
+        typeof navigator.clipboard.writeText === "function"
+      ) {
+        await navigator.clipboard.writeText(url);
+        return true;
+      }
+    } catch {
+      // Fall through to execCommand fallback
+    }
+
+    if (typeof document === "undefined") return false;
+    let textarea: HTMLTextAreaElement | null = null;
+    try {
+      textarea = document.createElement("textarea");
+      textarea.value = url;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      textarea.style.pointerEvents = "none";
+      document.body.appendChild(textarea);
+      textarea.select();
+      return document.execCommand("copy");
+    } catch {
+      return false;
+    } finally {
+      if (textarea && textarea.parentNode) {
+        textarea.parentNode.removeChild(textarea);
+      }
+    }
+  };
+
+  const handleInviteFriend = async () => {
+    if (typeof window === "undefined") return;
+    const url = `${window.location.origin}/?invite=squad`;
+    const shareData: ShareData = {
+      title: "Join my REPLOOP squad",
+      text: "Try a 3-minute beginner movement loop with me on REPLOOP.",
+      url,
+    };
+
+    if (
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function" &&
+      (typeof navigator.canShare !== "function" || navigator.canShare(shareData))
+    ) {
+      try {
+        await navigator.share(shareData);
+        setManualInviteUrl(null);
+        setInviteStatus("shared");
+        scheduleInviteReset();
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === "AbortError") {
+          return;
+        }
+        // Fall through to copy-link fallback
+      }
+    }
+
+    const copied = await copyInviteLink(url);
+    if (copied) {
+      setManualInviteUrl(null);
+      setInviteStatus("copied");
+      scheduleInviteReset();
+    } else {
+      setManualInviteUrl(url);
+      setInviteStatus("failed");
+    }
+  };
 
   const handleReact = (
     memberId: SquadMemberId,
@@ -100,6 +194,8 @@ export default function SquadPage() {
     riyaDailyCapHit,
   } = squadSummary;
 
+  const selfName = members.find((m) => m.isSelf)?.name ?? "Riya";
+
   return (
     <div className="flex-1 flex flex-col">
       <main className="flex-1 px-5 pt-7 pb-28">
@@ -112,7 +208,7 @@ export default function SquadPage() {
               Squad
             </h1>
             <p className="mt-1 text-[13px] text-ink-secondary">
-              Sam, Jordan, Priya &amp; Riya — growing together, zero comparison.
+              You &amp; 3 demo friends — growing together, zero comparison.
             </p>
           </div>
           <div className="w-10 h-10 rounded-[14px] bg-white/[0.04] border border-white/[0.09] flex items-center justify-center shrink-0 text-accent">
@@ -220,7 +316,7 @@ export default function SquadPage() {
                         Everyone contributed
                       </p>
                       <p className="text-[11px] text-ink-secondary leading-snug mt-0.5">
-                        Sam, Jordan, Priya &amp; Riya completed the weekly loop.
+                        Sam, Jordan, Priya &amp; {selfName} completed the weekly loop.
                       </p>
                     </div>
                   </div>
@@ -237,7 +333,7 @@ export default function SquadPage() {
                     aria-hidden="true"
                   />
                   <span>
-                    Complete any workout as Riya to unlock the milestone &amp;{" "}
+                    Complete any workout as {selfName} to unlock the milestone &amp;{" "}
                     <strong className="text-ink-primary font-semibold">
                       Everyone contributed
                     </strong>{" "}
@@ -263,6 +359,44 @@ export default function SquadPage() {
           </div>
         </section>
 
+        {/* Secondary Invite Action */}
+        <div className="mt-3">
+          <button
+            type="button"
+            onClick={() => void handleInviteFriend()}
+            className="w-full h-11 px-4 rounded-[14px] border border-white/[0.11] bg-white/[0.035] text-[13px] font-semibold text-ink-primary hover:bg-white/[0.07] hover:border-accent/40 inline-flex items-center justify-center gap-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {inviteStatus === "copied" || inviteStatus === "shared" ? (
+              <>
+                <Check size={15} className="text-accent" aria-hidden="true" />
+                <span className="text-accent">
+                  {inviteStatus === "shared"
+                    ? "Invite shared"
+                    : "Invite link copied"}
+                </span>
+              </>
+            ) : inviteStatus === "failed" ? (
+              <>
+                <Copy size={15} className="text-accent" aria-hidden="true" />
+                <span>Copy invite link below</span>
+              </>
+            ) : (
+              <>
+                <Share2 size={15} className="text-accent" aria-hidden="true" />
+                <span>Invite a friend</span>
+              </>
+            )}
+          </button>
+
+          {inviteStatus === "failed" && manualInviteUrl && (
+            <div className="mt-2 rounded-[12px] border border-white/[0.09] bg-white/[0.03] px-3 py-2 flex items-center justify-between gap-2">
+              <span className="text-[12px] text-ink-secondary truncate select-all">
+                {manualInviteUrl}
+              </span>
+            </div>
+          )}
+        </div>
+
         {/* Member Breakdown & Cheer Reactions */}
         <section className="mt-6 space-y-3" aria-label="Squad members and cheers">
           <div className="flex items-center justify-between gap-2">
@@ -270,7 +404,7 @@ export default function SquadPage() {
               Squad members
             </h2>
             <span className="text-[11px] text-ink-secondary tabular-nums">
-              Riya today: {riyaTodayMinutes}/{MAX_DAILY_MEMBER_MINUTES} min cap
+              {selfName} today: {riyaTodayMinutes}/{MAX_DAILY_MEMBER_MINUTES} min cap
               {riyaDailyCapHit ? " (max)" : ""}
             </span>
           </div>
@@ -309,8 +443,13 @@ export default function SquadPage() {
                           {member.name}
                         </span>
                         {isSelf && (
-                          <span className="text-[10px] font-bold uppercase tracking-[0.06em] px-1.5 py-0.5 rounded bg-accent/[0.14] text-accent border border-accent/25">
+                          <span className="text-[10px] font-bold uppercase tracking-[0.06em] px-1.5 py-0.5 rounded bg-accent/[0.14] text-accent border border-accent/25 shrink-0">
                             You
+                          </span>
+                        )}
+                        {member.isDemoFriend && (
+                          <span className="text-[10px] font-bold uppercase tracking-[0.06em] px-1.5 py-0.5 rounded bg-white/[0.06] text-ink-secondary border border-white/[0.1] shrink-0">
+                            Demo friend
                           </span>
                         )}
                       </div>
@@ -378,8 +517,8 @@ export default function SquadPage() {
         </section>
 
         <p className="mt-5 text-center text-[11px] text-ink-secondary leading-relaxed">
-          Completed workouts update the squad automatically · Max{" "}
-          {MAX_DAILY_MEMBER_MINUTES} minutes per member per day counts.
+          Sam, Jordan &amp; Priya are demo friends · Completed workouts update
+          the squad automatically (max {MAX_DAILY_MEMBER_MINUTES} min/member/day).
         </p>
       </main>
 

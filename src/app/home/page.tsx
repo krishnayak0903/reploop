@@ -12,6 +12,7 @@ import {
   Sparkles,
   Trophy,
 } from "lucide-react";
+import { AskLoopAiCard } from "@/components/AskLoopAiCard";
 import { BottomNav } from "@/components/BottomNav";
 import { BrandMark } from "@/components/BrandMark";
 import { PrimaryLinkButton } from "@/components/PrimaryButton";
@@ -19,6 +20,7 @@ import { useRepLoop } from "@/components/RepLoopProvider";
 import {
   COMEBACK_WORKOUT,
   formatDurationCompact,
+  getEquipmentLabel,
   getWorkoutTotalSeconds,
   WORKOUTS,
 } from "@/lib/workouts";
@@ -45,6 +47,14 @@ export default function HomePage() {
 
   const totalWins = isHydrated ? stats.totalSessions : 0;
   const activeDaysThisWeek = isHydrated ? stats.activeDaysThisWeek : 0;
+  const prefs = isHydrated ? state.onboarding.preferences : null;
+  const nickname = prefs?.nickname?.trim() || "";
+  const equipmentLabel = getEquipmentLabel(prefs?.equipment);
+  const greetingText = isHydrated
+    ? nickname
+      ? `${getGreeting()}, ${nickname}`
+      : getGreeting()
+    : "Welcome back";
 
   return (
     <div className="flex-1 flex flex-col">
@@ -57,7 +67,7 @@ export default function HomePage() {
                 REPLOOP
               </p>
               <p className="text-[14px] font-bold text-ink-primary mt-0.5 leading-none truncate">
-                {isHydrated ? getGreeting() : "Welcome back"}
+                {greetingText}
               </p>
             </div>
           </div>
@@ -112,7 +122,7 @@ export default function HomePage() {
                 id="comeback-mode-heading"
                 className="mt-3 text-[24px] font-extrabold tracking-[-0.025em] leading-[1.15] text-ink-primary"
               >
-                Welcome back, Riya.
+                Welcome back, {nickname || "Riya"}.
               </h1>
 
               <p className="mt-2 text-[14px] leading-[1.55] text-ink-secondary">
@@ -190,7 +200,7 @@ export default function HomePage() {
                 </span>
                 <span>{featured.exercises.length} guided moves</span>
                 <span aria-hidden="true">·</span>
-                <span>No gear</span>
+                <span>{equipmentLabel}</span>
               </div>
 
               <div className="mt-5">
@@ -328,6 +338,17 @@ export default function HomePage() {
           </div>
         </section>
 
+        {/* Ask Loop AI */}
+        <AskLoopAiCard
+          context={{
+            nickname: nickname || undefined,
+            dailyTime: prefs?.dailyTime,
+            equipment: prefs?.equipment,
+            recommendedWorkoutTitle: featured.title,
+            totalSessions: totalWins,
+          }}
+        />
+
         {/* Beginner Workouts */}
         <section className="mt-6" aria-labelledby="workouts-heading">
           <div className="flex items-center justify-between mb-3">
@@ -337,9 +358,12 @@ export default function HomePage() {
             >
               Beginner loops
             </h2>
-            <span className="text-[12px] text-ink-secondary">
-              {WORKOUTS.length} short routines
-            </span>
+            <Link
+              href="/onboarding"
+              className="text-[12px] font-semibold text-ink-secondary hover:text-accent transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+            >
+              Edit setup
+            </Link>
           </div>
 
           <div className="space-y-3">

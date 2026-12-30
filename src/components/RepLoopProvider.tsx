@@ -16,6 +16,7 @@ import {
   CheerReactionKey,
   CompleteSessionInput,
   CompleteSessionResult,
+  SaveOnboardingInput,
   SquadMemberId,
 } from "@/lib/types";
 
@@ -25,6 +26,8 @@ interface RepLoopContextValue {
   squadSummary: SquadSummary;
   isHydrated: boolean;
   markWelcomeSeen: () => void;
+  saveOnboarding: (input: SaveOnboardingInput) => void;
+  skipOnboarding: () => void;
   completeSession: (input: CompleteSessionInput) => CompleteSessionResult;
   toggleMemberReaction: (
     memberId: SquadMemberId,
@@ -48,6 +51,14 @@ export function RepLoopProvider({ children }: { children: React.ReactNode }) {
 
   const markWelcomeSeen = useCallback(() => {
     setState(repLoopRepository.markWelcomeSeen());
+  }, []);
+
+  const saveOnboarding = useCallback((input: SaveOnboardingInput) => {
+    setState(repLoopRepository.saveOnboarding(input));
+  }, []);
+
+  const skipOnboarding = useCallback(() => {
+    setState(repLoopRepository.skipOnboarding());
   }, []);
 
   const completeSession = useCallback(
@@ -79,13 +90,28 @@ export function RepLoopProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const stats = useMemo(
-    () => computeStats(state.completedSessions),
-    [state.completedSessions]
+    () =>
+      computeStats(
+        state.completedSessions,
+        new Date(),
+        state.onboarding.preferences
+      ),
+    [state.completedSessions, state.onboarding.preferences]
   );
 
   const squadSummary = useMemo(
-    () => computeSquadSummary(state.completedSessions, state.squad),
-    [state.completedSessions, state.squad]
+    () =>
+      computeSquadSummary(
+        state.completedSessions,
+        state.squad,
+        new Date(),
+        state.onboarding.preferences?.nickname
+      ),
+    [
+      state.completedSessions,
+      state.squad,
+      state.onboarding.preferences?.nickname,
+    ]
   );
 
   const value = useMemo<RepLoopContextValue>(
@@ -95,6 +121,8 @@ export function RepLoopProvider({ children }: { children: React.ReactNode }) {
       squadSummary,
       isHydrated,
       markWelcomeSeen,
+      saveOnboarding,
+      skipOnboarding,
       completeSession,
       toggleMemberReaction,
       markMilestoneCelebrationSeen,
@@ -107,6 +135,8 @@ export function RepLoopProvider({ children }: { children: React.ReactNode }) {
       squadSummary,
       isHydrated,
       markWelcomeSeen,
+      saveOnboarding,
+      skipOnboarding,
       completeSession,
       toggleMemberReaction,
       markMilestoneCelebrationSeen,

@@ -1,4 +1,4 @@
-import { CompletedSession, Workout } from "./types";
+import { CompletedSession, OnboardingPreferences, Workout } from "./types";
 import { WORKOUTS } from "./workouts";
 
 /**
@@ -73,7 +73,8 @@ export interface RepLoopStats {
 
 export function computeStats(
   sessions: CompletedSession[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  preferences: OnboardingPreferences | null = null
 ): RepLoopStats {
   // Defensive deduplication by sessionId (repository also enforces this)
   const uniqueMap = new Map<string, CompletedSession>();
@@ -142,8 +143,12 @@ export function computeStats(
     }
   }
 
-  // Recommend next workout: rotate cleanly through the 3 beginner routines
-  const recommendedWorkout = WORKOUTS[totalSessions % WORKOUTS.length];
+  // Recommend next workout: honor onboarding preferences when set, otherwise rotate cleanly
+  const preferredWorkout = preferences
+    ? WORKOUTS.find((w) => w.id === preferences.recommendedWorkoutId)
+    : undefined;
+  const recommendedWorkout =
+    preferredWorkout ?? WORKOUTS[totalSessions % WORKOUTS.length];
 
   return {
     totalSessions,

@@ -5,21 +5,33 @@ import {
   CompletedSession,
   CompleteSessionInput,
   CompleteSessionResult,
+  DailyTimeOption,
+  EquipmentOption,
+  OnboardingState,
   RepLoopRepository,
+  SaveOnboardingInput,
   SquadMemberId,
   SquadState,
 } from "./types";
 import { createInitialReactionsByMember, createInitialSquadState } from "./squad";
 import { toLocalDateKey } from "./stats";
-import { getWorkoutById } from "./workouts";
+import { getWorkoutById, pickRecommendedWorkoutId } from "./workouts";
 
 const STORAGE_KEY = "reploop:state:v2";
 const LEGACY_STORAGE_KEY = "reploop:state:v1";
+
+export function createInitialOnboardingState(): OnboardingState {
+  return {
+    status: "pending",
+    preferences: null,
+  };
+}
 
 export function createInitialState(): AppState {
   return {
     version: 2,
     hasSeenWelcome: false,
+    onboarding: createInitialOnboardingState(),
     completedSessions: [],
     squad: createInitialSquadState(),
     previewDaysAway: false,
@@ -74,6 +86,59 @@ function sanitizeSquadState(raw: unknown): SquadState {
   };
 }
 
+function sanitizeOnboardingState(raw: unknown): OnboardingState {
+  if (!raw || typeof raw !== "object") {
+    return createInitialOnboardingState();
+  }
+  const candidate = raw as Partial<OnboardingState>;
+  const validStatuses: OnboardingState["status"][] = [
+    "pending",
+    "completed",
+    "skipped",
+  ];
+  const status = validStatuses.includes(
+    candidate.status as OnboardingState["status"]
+  )
+    ? (candidate.status as OnboardingState["status"])
+    : "pending";
+
+  const rawPrefs = candidate.preferences;
+  if (!rawPrefs || typeof rawPrefs !== "object") {
+    return {
+      status: status === "completed" ? "pending" : status,
+      preferences: null,
+    };
+  }
+
+  const validTimes: DailyTimeOption[] = ["3m", "5m", "10m"];
+  const validEquipment: EquipmentOption[] = ["none", "chair", "mat"];
+
+  const dailyTime: DailyTimeOption = validTimes.includes(
+    rawPrefs.dailyTime as DailyTimeOption
+  )
+    ? (rawPrefs.dailyTime as DailyTimeOption)
+    : "3m";
+  const equipment: EquipmentOption = validEquipment.includes(
+    rawPrefs.equipment as EquipmentOption
+  )
+    ? (rawPrefs.equipment as EquipmentOption)
+    : "none";
+  const nickname =
+    typeof rawPrefs.nickname === "string"
+      ? rawPrefs.nickname.trim().slice(0, 24)
+      : "";
+
+  return {
+    status,
+    preferences: {
+      nickname,
+      dailyTime,
+      equipment,
+      recommendedWorkoutId: pickRecommendedWorkoutId(dailyTime, equipment),
+    },
+  };
+}
+
 function sanitizeState(raw: unknown): AppState {
   if (!raw || typeof raw !== "object") {
     return createInitialState();
@@ -104,6 +169,7 @@ function sanitizeState(raw: unknown): AppState {
   return {
     version: 2,
     hasSeenWelcome: Boolean(candidate.hasSeenWelcome),
+    onboarding: sanitizeOnboardingState(candidate.onboarding),
     completedSessions,
     squad: sanitizeSquadState(candidate.squad),
     previewDaysAway: Boolean(candidate.previewDaysAway),
@@ -149,6 +215,42 @@ class LocalStorageRepLoopRepository implements RepLoopRepository {
     const current = readFromStorage();
     if (current.hasSeenWelcome) return current;
     return writeToStorage({ ...current, hasSeenWelcome: true });
+  }
+
+  saveOnboarding(input: SaveOnboardingInput): AppState {
+    const current = readFromStorage();
+    const nickname = input.nickname.trim().slice(0, 24);
+    const recommendedWorkoutId = pickRecommendedWorkoutId(
+      input.dailyTime,
+      input.equipment
+    );
+
+    return writeToStorage({
+      ...current,
+      hasSeenWelcome: true,
+      onboarding: {
+        status: "completed",
+        preferences: {
+          nickname,
+          dailyTime: input.dailyTime,
+          equipment: input.equipment,
+          recommendedWorkoutId,
+        },
+      },
+    });
+  }
+
+  skipOnboarding(): AppState {
+    const current = readFromStorage();
+    return writeToStorage({
+      ...current,
+      hasSeenWelcome: true,
+      onboarding: {
+        status:
+          current.onboarding.status === "completed" ? "completed" : "skipped",
+        preferences: current.onboarding.preferences,
+      },
+    });
   }
 
   completeSession(input: CompleteSessionInput): CompleteSessionResult {

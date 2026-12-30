@@ -1,4 +1,4 @@
-import { Workout, WorkoutId } from "./types";
+import { DailyTimeOption, EquipmentOption, Workout, WorkoutId } from "./types";
 
 export const WORKOUTS: Workout[] = [
   {
@@ -245,4 +245,59 @@ export function formatClock(totalSec: number): string {
 
 export function isValidWorkoutId(id: string): id is WorkoutId {
   return ALL_WORKOUTS.some((w) => w.id === id);
+}
+
+export const DAILY_TIME_OPTIONS: {
+  id: DailyTimeOption;
+  label: string;
+  hint: string;
+}[] = [
+  { id: "3m", label: "3 min", hint: "Quick reset" },
+  { id: "5m", label: "5 min", hint: "Easy daily loop" },
+  { id: "10m", label: "10+ min", hint: "Room to build" },
+];
+
+export const EQUIPMENT_OPTIONS: {
+  id: EquipmentOption;
+  label: string;
+  hint: string;
+}[] = [
+  { id: "none", label: "No gear", hint: "Bodyweight only" },
+  { id: "chair", label: "Chair / wall", hint: "Extra support" },
+  { id: "mat", label: "Mat", hint: "Floor space" },
+];
+
+export function getEquipmentLabel(equipment?: EquipmentOption | null): string {
+  switch (equipment) {
+    case "chair":
+      return "Chair / wall";
+    case "mat":
+      return "Mat";
+    default:
+      return "No gear";
+  }
+}
+
+export function getDailyTimeLabel(dailyTime?: DailyTimeOption | null): string {
+  switch (dailyTime) {
+    case "5m":
+      return "5 min";
+    case "10m":
+      return "10+ min";
+    default:
+      return "3 min";
+  }
+}
+
+export function pickRecommendedWorkoutId(
+  dailyTime: DailyTimeOption,
+  equipment: EquipmentOption
+): WorkoutId {
+  if (equipment === "chair" && dailyTime !== "10m") {
+    return "desk-reset";
+  }
+  if (dailyTime === "3m") {
+    return "morning-wake-up";
+  }
+  return "first-sweat";
 }
